@@ -1,47 +1,92 @@
----function problem
-select * from products_clean
+USE EcomProject;
+GO
 
-select * from order_item_cleaned
-
-with cte as(
-select category,product_name,sum(revenue) as revenue from order_item_cleaned oi join products_clean pc on oi.product_id=pc.product_id
-group by category,product_name),
-rankes as(select category,product_name,revenue,DENSE_RANK()over(partition by category order by revenue desc) as rnk
-from cte)
-select category,product_name,revenue,rnk from rankes
-where rnk<=3
-
------------------------------------------------------------------------
-
-select * from order_clean
-
-select * from order_item_cleaned
-
-with monthly as(
-select YEAR(order_date_new)yr,MONTH(order_date_new)mont,sum(revenue)revenue from order_clean oc join
-order_item_cleaned oi on oc.order_id=oi.order_id
-where order_date_new is not null
-group by YEAR(order_date_new),MONTH(order_date_new))
-
-select yr,mont,revenue,sum(revenue)over(order by yr,mont rows between unbounded preceding and current row) as running_total
-from monthly
-order by yr,mont
-
-------------------------------------------------------------------------------------------
-
-
-with monthly as(
-select YEAR(order_date_new)yr,MONTH(order_date_new)mont,sum(revenue)revenue from order_clean oc join
-order_item_cleaned oi on oc.order_id=oi.order_id
-where order_date_new is not null
-group by YEAR(order_date_new),MONTH(order_date_new)),
-
-with_prev as(select yr,mont,revenue,lag(revenue)over(order by yr,mont) as prev_revenue
-from monthly
+/* 1. Top 3 products by revenue within each category.
+   Uses the same valid-sales definition as 03_kpis.sql. */
+WITH product_revenue AS (
+    SELECT
+        p.category,
+        p.product_name,
+        SUM(s.revenue) AS revenue
+    FROM dbo.sales_valid AS s
+    INNER JOIN dbo.products_clean AS p
+        ON s.product_id = p.product_id
+    GROUP BY p.category, p.product_name
+),
+ranked_products AS (
+    SELECT
+        category,
+        product_name,
+        revenue,
+        DENSE_RANK() OVER (
+            PARTITION BY category
+            ORDER BY revenue DESC
+        ) AS revenue_rank
+    FROM product_revenue
 )
-select yr,mont,revenue,prev_revenue,
-cast((revenue-prev_revenue)*100/nullif(prev_revenue,0) as decimal(6,2)) as mom_growth_pct
-from with_prev
+SELECT
+    category,
+    product_name,
+    revenue,
+    revenue_rank
+FROM ranked_products
+WHERE revenue_rank <= 3
+ORDER BY category, revenue_rank, product_name;
+GO
 
+/* 2. Monthly revenue and running total.
+   Orders with missing dates cannot be included in a monthly trend. */
+WITH monthly_revenue AS (
+    SELECT
+        YEAR(order_date) AS order_year,
+        MONTH(order_date) AS order_month,
+        SUM(revenue) AS revenue
+    FROM dbo.sales_valid
+    WHERE order_date IS NOT NULL
+    GROUP BY YEAR(order_date), MONTH(order_date)
+)
+SELECT
+    order_year,
+    order_month,
+    revenue,
+    SUM(revenue) OVER (
+        ORDER BY order_year, order_month
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS running_revenue
+FROM monthly_revenue
+ORDER BY order_year, order_month;
+GO
 
-
+/* 3. Month-over-month revenue change */
+WITH monthly_revenue AS (
+    SELECT
+        YEAR(order_date) AS order_year,
+        MONTH(order_date) AS order_month,
+        SUM(revenue) AS revenue
+    FROM dbo.sales_valid
+    WHERE order_date IS NOT NULL
+    GROUP BY YEAR(order_date), MONTH(order_date)
+),
+revenue_with_previous_month AS (
+    SELECT
+        order_year,
+        order_month,
+        revenue,
+        LAG(revenue) OVER (
+            ORDER BY order_year, order_month
+        ) AS previous_month_revenue
+    FROM monthly_revenue
+)
+SELECT
+    order_year,
+    order_month,
+    revenue,
+    previous_month_revenue,
+    CAST(
+        100.0 * (revenue - previous_month_revenue)
+        / NULLIF(previous_month_revenue, 0)
+        AS DECIMAL(8,2)
+    ) AS mom_growth_pct
+FROM revenue_with_previous_month
+ORDER BY order_year, order_month;
+GO
