@@ -21,11 +21,20 @@ SET category = CASE
         ELSE UPPER(LEFT(TRIM(category),1)) + LOWER(SUBSTRING(TRIM(category),2,50))
     END;
 
-/* The NULL product price is intentionally retained.
-   In the setup data, order_items.unit_price is generated from products.price,
-   so the same product's item prices are NULL too. There is no reliable price
-   in the existing source tables to use for imputation. KPI analysis excludes
-   these unpriced item rows rather than inventing a replacement price. */
+/* Recover the missing product price from existing order-item history.
+   In ecom_project_setup.sql, order_items are generated BEFORE product_id 5's
+   products.price is set to NULL. Therefore its historical unit_price values
+   still contain the original generated price, which is a valid source for
+   this project's missing-price recovery. */
+
+UPDATE p
+SET price = (
+    SELECT MAX(oi.unit_price)
+    FROM dbo.order_items AS oi
+    WHERE oi.product_id = p.product_id
+)
+FROM dbo.products_clean AS p
+WHERE p.price IS NULL;
 
 /* ---------------------------------------------------------------------
    2. CUSTOMERS
