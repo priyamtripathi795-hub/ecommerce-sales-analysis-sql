@@ -21,15 +21,11 @@ SET category = CASE
         ELSE UPPER(LEFT(TRIM(category),1)) + LOWER(SUBSTRING(TRIM(category),2,50))
     END;
 
--- Fill a missing product price from the observed item price for that product.
-UPDATE p
-SET price = (
-    SELECT MAX(oi.unit_price)
-    FROM dbo.order_items AS oi
-    WHERE oi.product_id = p.product_id
-)
-FROM dbo.products_clean AS p
-WHERE p.price IS NULL;
+/* The NULL product price is intentionally retained.
+   In the setup data, order_items.unit_price is generated from products.price,
+   so the same product's item prices are NULL too. There is no reliable price
+   in the existing source tables to use for imputation. KPI analysis excludes
+   these unpriced item rows rather than inventing a replacement price. */
 
 /* ---------------------------------------------------------------------
    2. CUSTOMERS
