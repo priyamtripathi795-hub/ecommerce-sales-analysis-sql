@@ -37,9 +37,9 @@ The generated dataset contains approximately 5,000 customers, 42 products and 30
 
 ## Business definitions
 - **Valid sales statuses:** Delivered and Shipped.
-- **Revenue:** `quantity_clean * unit_price` for valid sales rows. NULL, zero and negative quantities are excluded.
-- **Total orders:** Distinct orders represented in the valid-sales view.
-- **Average order value:** Item-based revenue divided by distinct valid-sales orders.
+- **Revenue:** `quantity_clean * unit_price` for Delivered and Shipped sales rows with a positive cleaned quantity and a non-NULL unit price. NULL, zero and negative quantities are excluded.
+- **Total orders:** Distinct orders represented in the valid-sales view; an order must have at least one eligible, priced item row to be counted.
+- **Average order value:** Item-based revenue divided by distinct orders represented in the valid-sales view.
 - **Return rate:** Returned orders divided by Delivered + Shipped + Returned orders, multiplied by 100.
 - **City analysis:** Orders without a matching customer are excluded from city-level analysis, but remain included in overall revenue.
 
@@ -67,6 +67,7 @@ The cleaning script includes duplicate checks for customer and order IDs. Review
 - Synthetic data is for SQL practice and does not represent a real company's customers or transactions.
 - Random data generation means findings and KPI values can change between runs.
 - Payment amount mismatches are intentionally introduced; payment amounts are not used to calculate item-based revenue.
+- One product has a missing price in the generated source data, and its related order-item prices are also NULL. Because no reliable replacement price exists in the source tables, these unpriced item rows are excluded from the valid-sales view rather than assigned an invented price.
 - Orders with missing dates cannot be assigned to a month.
 - Customer-level analysis excludes orders without a matching customer record.
 
