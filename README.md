@@ -67,7 +67,7 @@ The cleaning script includes duplicate checks for customer and order IDs. Review
 - Synthetic data is for SQL practice and does not represent a real company's customers or transactions.
 - Random data generation means findings and KPI values can change between runs.
 - Payment amount mismatches are intentionally introduced; payment amounts are not used to calculate item-based revenue.
-- One product has a missing price in the generated source data, and its related order-item prices are also NULL. Because no reliable replacement price exists in the source tables, these unpriced item rows are excluded from the valid-sales view rather than assigned an invented price.
+- One product's source price is set to NULL after order items are generated. The cleaning script recovers its price from the existing order-item unit-price history, so the project uses an observed value rather than inventing one. The valid-sales view also excludes any item row whose unit price is NULL.
 - Orders with missing dates cannot be assigned to a month.
 - Customer-level analysis excludes orders without a matching customer record.
 
