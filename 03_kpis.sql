@@ -4,6 +4,8 @@ GO
 /* Sales definition:
    - Delivered and Shipped orders only
    - Invalid quantities are excluded
+   - Rows without a unit price are excluded because revenue cannot be
+     calculated reliably for those items
    - Revenue = valid quantity * item unit price
 */
 CREATE OR ALTER VIEW dbo.sales_valid AS
@@ -20,10 +22,12 @@ FROM dbo.order_item_cleaned AS oi
 INNER JOIN dbo.order_clean AS oc
     ON oi.order_id = oc.order_id
 WHERE oc.order_status IN ('Delivered', 'Shipped')
-  AND oi.quantity_clean > 0;
+  AND oi.quantity_clean > 0
+  AND oi.unit_price IS NOT NULL;
 GO
 
-/* Overall revenue, distinct orders, and average order value */
+/* Overall revenue, distinct orders, and average order value.
+   Orders in this view have at least one valid, priced sales line. */
 SELECT
     SUM(revenue) AS total_revenue,
     COUNT(DISTINCT order_id) AS total_orders,
